@@ -1,0 +1,10 @@
+{
+  "plugin": "telegram",
+  "title": "Telegram",
+  "_doc": "The Telegram plugin's card (nina-live docs/design/plugin-cards.md): its module web/telegram-card.js defines nina-telegram-card, on her Settings (settings: true): the bot's token (a password field, never shown again), its @name and t.me link, Disconnect, and her side of the channel (whom she answers, the chats she has seen, approved and on her screen), which is Nina's (nina-live chat/, docs/design/channels.md). It calls the module through her panel (plugin_call to /ui/...) and her channel layer by her actions chat_state and chat_set; it hears the plugin's telegram_state and chat_state events.",
+  "modules": ["telegram-card.js"],
+  "home": [],
+  "pages": [],
+  "settings": [["nina-telegram-card", {"settings": true}]],
+  "tools": {}
+}

@@ -1,0 +1,13 @@
+# nina-telegram-plugin: Nina's own Telegram bot (the official Bot API): people write to it, she answers. It carries
+# only Telegram's transport; her side of the channel (whom she answers, how often, what she keeps, her answers,
+# chat_read for her tasks, her screens) is Nina's channel layer (nina-live chat/, docs/design/channels.md).
+name: telegram
+kind: endpoints                 # a channel, no Metis domain of its own
+version: 0.1.0
+line: "her own Telegram bot: people write to it (directly, or naming her in a group) and she answers, in the chats you approve"
+module:                         # a WASM module in Nina's own process, on her contract (nina-live wasmplug/ABI.md): her
+  wasm: nina-telegram.wasm      # http_start (its long poll), http, json, chat_in, settings and log; its release
+                                # carries nina-telegram.wasm
+  channel: telegram             # on her channel layer: chat_in to her, her answers to its /chat/send
+  channel_title: Telegram
+web: web/cards.json             # nina-telegram-card: Settings (the token, the bot, whom she answers, its chats)
