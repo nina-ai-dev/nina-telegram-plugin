@@ -3,6 +3,7 @@
 # chat_read for her tasks, her screens) is Nina's channel layer (nina-live chat/, docs/design/channels.md).
 name: telegram
 kind: endpoints                 # a channel, no Metis domain of its own
+category: services/messaging
 version: 0.1.0
 line: "her own Telegram bot: people write to it (directly, or naming her in a group) and she answers, in the chats you approve"
 module:                         # a WASM module in Nina's own process, on her contract (nina-live wasmplug/ABI.md): her
