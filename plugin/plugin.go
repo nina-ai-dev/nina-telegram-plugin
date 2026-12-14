@@ -63,6 +63,10 @@ type Plugin struct {
 	received int // messages told to her since it started
 	webhook  bool
 
+	check selfCheck // health.go
+	lost  time.Time // no good answer since (zero: none lost)
+	taken bool      // another program reads this bot's messages (409)
+
 	val  [32 << 10]byte // a value read from a JSON document
 	out  [64 << 10]byte // an answer of Telegram's, read now
 	cfg  [2 << 10]byte
@@ -141,6 +145,7 @@ func (p *Plugin) save() error {
 
 // Tick starts a poll when one is due.
 func (p *Plugin) Tick(now time.Time) {
+	p.judge(now)
 	if p.token == "" || p.poll != 0 || p.state == Refused || now.Before(p.due) {
 		return
 	}
@@ -149,7 +154,11 @@ func (p *Plugin) Tick(now time.Time) {
 	r = append(r, "/bot"...)
 	r = append(r, p.token...)
 	r = append(r, "/getUpdates?timeout="...)
-	r = strconv.AppendInt(r, PollWait, 10)
+	wait := int64(PollWait)
+	if p.check.now.link != "well" { // its link not known, or not well: answered at once, not after a quiet minute
+		wait = 0
+	}
+	r = strconv.AppendInt(r, wait, 10)
 	r = append(r, "&limit="...)
 	r = strconv.AppendInt(r, int64(p.limit), 10)
 	if p.offset > 0 {
@@ -157,7 +166,7 @@ func (p *Plugin) Tick(now time.Time) {
 		r = strconv.AppendInt(r, p.offset, 10)
 	}
 	r = append(r, "&allowed_updates=%5B%22message%22%5D\nNina-Timeout: "...)
-	r = strconv.AppendInt(r, PollWait+15, 10)
+	r = strconv.AppendInt(r, wait+15, 10)
 	r = append(r, "\n\n"...)
 	p.req = r
 	id, err := p.H.HTTPStart(r)
@@ -193,6 +202,7 @@ func (p *Plugin) Recv(id uint32, kind int, b []byte) {
 	now := p.H.Now()
 	switch kind {
 	case RecvFailed:
+		p.heard(now, false)
 		p.retry(now, "no answer from Telegram: "+string(b))
 		return
 	case RecvRefused: // more than its in-buffer: fewer at once; one alone too large is skipped
@@ -214,6 +224,8 @@ func (p *Plugin) Recv(id uint32, kind int, b []byte) {
 	}
 	switch {
 	case status == 200 && string(p.value(body, "ok")) == "true":
+		p.heard(now, true)
+		p.taken = false
 		p.updates(body)
 		p.backoff, p.due, p.limit = 0, now, Limit
 		if p.state != Polling || p.why != "" {
@@ -232,14 +244,17 @@ func (p *Plugin) Recv(id uint32, kind int, b []byte) {
 			p.due = now
 			return
 		}
+		p.taken = true
 		p.waitFor(now, 30*time.Second, "another program reads this bot's messages (409: "+desc+"): only one may")
 	case status == 429:
 		ra, ok := p.num(body, "parameters.retry_after")
 		if !ok || ra < 1 {
 			ra = 5
 		}
+		p.heard(now, true)
 		p.waitFor(now, time.Duration(ra)*time.Second, "Telegram asks it to wait "+strconv.FormatInt(ra, 10)+" s (429)")
 	default:
+		p.heard(now, false)
 		p.retry(now, "Telegram answered "+strconv.Itoa(status)+": "+p.str(body, "description"))
 	}
 }
@@ -513,6 +528,8 @@ func (p *Plugin) Connect(token string) error {
 	if !same {
 		p.offset = 0
 	}
+	p.taken = false
+	p.heard(p.H.Now(), true) // getMe answered
 	p.state, p.why, p.due, p.backoff, p.webhook, p.limit = Polling, "", time.Time{}, 0, false, Limit
 	if err := p.save(); err != nil {
 		return errors.New("Nina did not keep the token: " + err.Error())

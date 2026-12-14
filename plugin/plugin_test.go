@@ -358,7 +358,7 @@ func TestItConnectsAndTellsHerTheBotsMessages(t *testing.T) {
 	}
 	f.secretSeen(t)
 	for _, told := range f.told {
-		if !strings.HasPrefix(told, `plugin_event {"kind":"telegram_state","data":{`) {
+		if !strings.HasPrefix(told, `plugin_event {"kind":"telegram_state","data":{`) && !strings.HasPrefix(told, "plugin_health {") {
 			t.Errorf("told: %s", told)
 		}
 	}
